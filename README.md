@@ -1,171 +1,53 @@
-# RAG QA Chatbot  
+# Grounded document QA
 
-A clean and practical Retrieval-Augmented Generation (RAG) chatbot built with **LangChain**, **OpenAI**, and **Pinecone**.  
-The goal of this project is to provide a simple, production-friendly reference implementation for document ingestion, embeddings, vector search, and LLM-based question answering.  
+A small, runnable document question-answering project. It demonstrates ingestion, overlapping text chunks, BM25 retrieval, evidence citations and an optional LLM generation adapter. The offline baseline takes no API key and sends no documents to a remote service.
 
----  
+## Run locally
 
-## 📍 Why This Exists  
-Most RAG examples online are either artificial or overly complicated.  
-This repo shows a **minimal but realistic** workflow you can extend in real environments.  
+Requires Python 3.10+; no Python dependencies for the default mode.
 
----  
-
-## 🧠 What It Does  
-- Takes your documents  
-- Cleans + chunks text  
-- Generates embeddings  
-- Stores them in Pinecone  
-- Retrieves relevant chunks  
-- Sends context + query to an LLM  
-- Returns an accurate answer  
-
----  
-
-## 🏗 Tech Stack  
-- **Python**  
-- **LangChain**  
-- **OpenAI API**  
-- **Pinecone**  
-- **FastAPI**  
-- **Uvicorn**  
-- **Sentence Transformers (optional local embeddings)**  
-
----  
-
-## 🥥 Architecture  
-
-```
-                ┌──────────────────────┐
-                │   Raw Documents    │
-                └──────────────────────┘
-                          │
-                          │  Ingestion + Chunking
-                          │
-                ┌───────────────┐
-                │   Embedding Model  │
-                └───────────────┘
-                          │
-                          │  Upsert vectors
-                          │
-                  ┌──────────────┐
-                  │  Vector Store   │
-                  │   (Pinecone)    │
-                  └──────────────┘
-                          │
-                          │  Retrieve top-k chunks
-                          │
-              ┌──────────────────────┐
-              │      RAG Engine       │
-              │ (LLM + Context Merge) │
-              └──────────────────────┘
-                          │
-                          │  API Response
-                          │
-                ┌────────────────┐
-                │   FastAPI Server   │
-                └────────────────┘
-```
-
----  
-
-## 🚀 Getting Started  
-
-### 1. Clone the repo  
 ```bash
-git clone https://github.com/your-username/rag-qa-chatbot
+git clone https://github.com/harikrishnareddyk29-commits/rag-qa-chatbot.git
 cd rag-qa-chatbot
+python rag.py --docs examples "How are refunds issued?"
+python -m unittest discover -s tests -v
+python evaluate.py
 ```
 
-### 2. Install dependencies  
-```
-pip install -r requirements.txt
-```
+The CLI reports an extracted answer, numbered sources with document names and chunk numbers, and retrieval scores. Unmatched queries return a no-evidence message instead of inventing an answer.
 
-### 3. Set up environment variables  
-Copy the example file:
-```
-cp .env.example .env
-```
-Fill in:  
-- `OPENAI_API_KEY`  
-- `PINECONE_API_KEY`
+## Architecture
 
-### 4. Run the API  
-
-```
-uvicorn src.app:app --reload
+```mermaid
+flowchart LR
+  D[Text and Markdown] --> C[Overlapping chunks]
+  C --> I[BM25 index]
+  Q[Question] --> I
+  I --> E[Ranked evidence]
+  E --> A[Extractive baseline]
+  E --> G[Optional LLM adapter]
+  A --> R[Answer and sources]
+  G --> R
 ```
 
-Open browser:  
-```
-http://127.0.0.1:8000/docs
-```
+## Optional generation
 
----  
+Supply the full chat-completions URL of an OpenAI-compatible endpoint you trust, along with its model name. For example, if you already run a compatible model server locally:
 
-## 🦖 Example Query  
-
-```
-curl -X POST "http://localhost:8000/ask" \
-     -H "Content-Type: application/json" \
-     -d '{"question": "What is the refund policy?"}'
+```bash
+python rag.py --docs examples --endpoint http://localhost:8080/v1/chat/completions --model YOUR_MODEL "What is the refund policy?"
 ```
 
-**Response**
+An authenticated endpoint can use the optional `RAG_API_KEY` environment variable. Using this mode intentionally shares the question and retrieved text with that server; pricing and privacy depend on the provider. Do not use confidential documents with an untrusted endpoint. No remote server is required or called by default. The adapter is covered by mocked tests; a real-model integration is not yet verified.
 
-```json
-{
-  "answer": "Based on the documents, refunds are available within 30 days..."
-}
-```
+## Evaluation
 
----  
+`python evaluate.py` reports top-1 retrieval recall and measured query time on four synthetic policy questions. This is a reproducible smoke benchmark, not an assessment of enterprise accuracy. Unit tests cover retrieval, citations, chunking, ingestion, validation and the generation adapter.
 
-## 💂 Project Structure  
+## Scope and next steps
 
-```
-rag-qa-chatbot/
-│
-├─ src/
-│   ├─ app.py
-│   ├─ rag_pipeline.py
-│   ├─ embed.py
-│   ├─ ingest.py
-│
-├─ tests/
-│   └─ test_basic.py
-│
-├─ data/
-│   └─ README.md
-│
-├─ docs/
-│   └─ architecture.md
-│
-├─ scripts/
-│   └─ ingest_data.py
-│
-├─ .github/workflows/ci.yml
-├─ .env.example
-├─ requirements.txt
-├─ Dockerfile
-├─ Makefile
-├─ LICENSE
-├─ CHANGELOG.md
-├─ CODE_OF_CONDUCT.md
-├─ CONTRIBUTING.md
-└─ SECURITY.md
-```
+Implemented: local text and Markdown ingestion, BM25 ranking, extractive answering, citation metadata and opt-in generation. The default baseline is not an LLM. Retrieval is lexical rather than semantic; overlap is not proof that a question is answerable. Generated claims and citations are not independently verified.
 
----  
+Potential extensions: semantic embeddings, vector database, PDF ingestion, reranking, API and multi-document faithfulness evaluation. These are not implemented in the current release.
 
-## 📈 Future Improvements  
-- Add reranking layer  
-- Add evaluation dashboard  
-- Add hybrid search (keyword + semantic)  
-- Add streaming chat UI  
-
----  
-
-## 💜 License  
-MIT — use freely for personal or commercial work.
+MIT license.

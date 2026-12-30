@@ -1,9 +1,1 @@
-langchain
-openai
-pinecone-client
-tiktoken
-fastapi
-uvicorn
-python-dotenv
-sentence-transformers
-pytest
+# Python 3.10+; the CLI and offline retrieval engine use the standard library.
